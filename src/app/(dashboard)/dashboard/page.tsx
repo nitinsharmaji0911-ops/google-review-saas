@@ -216,6 +216,13 @@ export default function DashboardPage() {
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 shrink-0">
           <Link
+            href="/reviews"
+            className="w-full sm:w-auto px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-95"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Review Replies</span>
+          </Link>
+          <Link
             href="/qr-studio"
             className="w-full sm:w-auto px-4 py-2.5 bg-white text-slate-900 hover:bg-slate-100 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs"
           >

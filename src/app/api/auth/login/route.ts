@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     try {
       user = await prisma.user.findUnique({
         where: { email: normalizedEmail },
-        include: { business: true },
+        include: { businesses: true },
       });
     } catch {}
 
@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let business = user.business;
+    let business = (user.businesses && user.businesses[0]) || user.business;
     if (!business && user.id) {
       business = await FirestoreDB.getBusinessByUserId(user.id);
     }

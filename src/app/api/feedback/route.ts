@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
       business = await FirestoreDB.getBusinessBySlug(impersonateSlug).catch(() => null);
       if (!business) {
         try {
-          business = await prisma.business.findUnique({
+          business = await prisma.business.findFirst({
             where: { slug: impersonateSlug },
             include: {
               feedbacks: {
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
     if (!business) {
       try {
-        business = await prisma.business.findUnique({
+        business = await prisma.business.findFirst({
           where: { userId: session.userId },
           include: {
             feedbacks: {
@@ -117,7 +117,7 @@ export async function PATCH(req: NextRequest) {
 
     if (!business) {
       try {
-        business = await prisma.business.findUnique({
+        business = await prisma.business.findFirst({
           where: { userId: session.userId },
         });
       } catch {}

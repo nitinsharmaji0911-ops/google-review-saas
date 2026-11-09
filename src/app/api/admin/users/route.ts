@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     let prismaUsers: any[] = [];
     try {
       prismaUsers = await prisma.user.findMany({
-        include: { business: true },
+        include: { businesses: true },
         take: 200,
         orderBy: { createdAt: "desc" },
       });
@@ -105,8 +105,8 @@ export async function GET(req: NextRequest) {
       const key = pu.email.toLowerCase().trim();
       const existing = userMap.get(key);
 
-      const biz = pu.business || (existing?.business) || null;
-      const isPro = existing?.isPro || pu.business?.isPro || false;
+      const biz = (pu.businesses && pu.businesses[0]) || pu.business || (existing?.business) || null;
+      const isPro = existing?.isPro || (pu.businesses && pu.businesses[0]?.isPro) || pu.business?.isPro || false;
 
       userMap.set(key, {
         id: pu.id || existing?.id || key,

@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
       business = await FirestoreDB.getBusinessBySlug(impersonateSlug).catch(() => null);
       if (!business) {
         try {
-          business = await prisma.business.findUnique({
+          business = await prisma.business.findFirst({
             where: { slug: impersonateSlug },
             include: {
               services: true,
@@ -111,7 +111,7 @@ export async function GET(req: NextRequest) {
       // 2. Prisma fallback only if not in Firestore
       if (!business) {
         try {
-          business = await prisma.business.findUnique({
+          business = await prisma.business.findFirst({
             where: { userId: session.userId },
             include: {
               services: true,
@@ -387,13 +387,13 @@ export async function PUT(req: NextRequest) {
     // Update or create in Prisma
     let updatedBusiness: any = null;
     try {
-      const existing = await prisma.business.findUnique({
+      const existing = await prisma.business.findFirst({
         where: { userId: session.userId },
       });
 
       if (existing) {
         updatedBusiness = await prisma.business.update({
-          where: { userId: session.userId },
+          where: { id: existing.id },
           data: {
             name: name !== undefined ? name : existing.name,
             category: category !== undefined ? category : existing.category,

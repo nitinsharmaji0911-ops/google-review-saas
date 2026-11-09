@@ -32,7 +32,11 @@ export async function POST(req: NextRequest | Request) {
     let planLabel = "18 Months Access (₹1,999)";
     let planType = "18m";
 
-    if (requestedPlan === "24m" || requestedPlan === "24months") {
+    if (requestedPlan === "reply_addon" || requestedPlan === "reply_addon_monthly" || requestedPlan === "reply_199") {
+      amountInPaise = 19900;
+      planLabel = "AI Review Reply Assistant (₹199/month)";
+      planType = "reply_addon_monthly";
+    } else if (requestedPlan === "24m" || requestedPlan === "24months") {
       amountInPaise = 249900;
       planLabel = "24 Months Access (₹2,499)";
       planType = "24m";
@@ -86,7 +90,7 @@ export async function POST(req: NextRequest | Request) {
     try {
       let businessId = session?.businessId;
       if (!businessId && session?.userId) {
-        const biz = await prisma.business.findUnique({
+        const biz = await prisma.business.findFirst({
           where: { userId: session.userId },
         });
         if (biz) businessId = biz.id;

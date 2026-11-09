@@ -67,7 +67,7 @@ export async function POST(req: NextRequest | Request) {
 
     if (!businessId && session?.userId) {
       try {
-        const biz = await prisma.business.findUnique({
+        const biz = await prisma.business.findFirst({
           where: { userId: session.userId },
         });
         if (biz) {
@@ -80,7 +80,12 @@ export async function POST(req: NextRequest | Request) {
     let amountInPaise = 199900;
     let planTitle = "18 Months Access";
     const normalizedPlan = (planType || "").toLowerCase();
-    if (normalizedPlan === "24m" || normalizedPlan === "24months") {
+    const isReplyAddon = normalizedPlan === "reply_addon" || normalizedPlan === "reply_addon_monthly" || normalizedPlan === "reply_199";
+
+    if (isReplyAddon) {
+      amountInPaise = 19900;
+      planTitle = "AI Review Reply Assistant (Monthly)";
+    } else if (normalizedPlan === "24m" || normalizedPlan === "24months") {
       amountInPaise = 249900;
       planTitle = "24 Months Access";
     } else if (normalizedPlan === "48m" || normalizedPlan === "48months") {
@@ -175,21 +180,33 @@ export async function POST(req: NextRequest | Request) {
         fsBusiness = await FirestoreDB.getBusinessBySlug(defaultSlug);
       }
 
+      const addonExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
       const targetSlug = fsBusiness?.slug || businessSlug || fsUser?.businessSlug || (userEmail ? userEmail.split("@")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-") : "my-business");
 
-      const finalBizDoc = {
-        ...(fsBusiness || {}),
-        id: fsBusiness?.id || targetSlug,
-        slug: targetSlug,
-        name: fsBusiness?.name || (userEmail ? userEmail.split("@")[0] : "My Business"),
-        userId: userId || fsBusiness?.userId || "user",
-        category: fsBusiness?.category || "cafe",
-        isPro: true,
-        planName: "Lifetime License",
-        planType: "lifetime",
-        monthlyAiQuota: 999999,
-        paidAt: activationTime,
-      };
+      const finalBizDoc = isReplyAddon
+        ? {
+            ...(fsBusiness || {}),
+            id: fsBusiness?.id || targetSlug,
+            slug: targetSlug,
+            name: fsBusiness?.name || (userEmail ? userEmail.split("@")[0] : "My Business"),
+            hasReviewReplyAddon: true,
+            reviewReplyAddonExpiresAt: addonExpiry,
+            reviewReplyPaidAt: activationTime,
+            updatedAt: activationTime,
+          }
+        : {
+            ...(fsBusiness || {}),
+            id: fsBusiness?.id || targetSlug,
+            slug: targetSlug,
+            name: fsBusiness?.name || (userEmail ? userEmail.split("@")[0] : "My Business"),
+            userId: userId || fsBusiness?.userId || "user",
+            category: fsBusiness?.category || "cafe",
+            isPro: true,
+            planName: "Lifetime License",
+            planType: "lifetime",
+            monthlyAiQuota: 999999,
+            paidAt: activationTime,
+          };
 
       await FirestoreREST.setDocument("businesses", targetSlug, finalBizDoc);
 
@@ -198,7 +215,8 @@ export async function POST(req: NextRequest | Request) {
           userId,
           businessSlug: targetSlug,
           businessId: targetSlug,
-          isPro: true,
+          isPro: finalBizDoc.isPro || false,
+          hasReviewReplyAddon: Boolean(finalBizDoc.hasReviewReplyAddon),
           name: finalBizDoc.name,
           paidAt: activationTime,
         });

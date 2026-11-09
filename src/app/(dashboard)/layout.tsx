@@ -9,6 +9,7 @@ import {
   Printer,
   SlidersHorizontal,
   MessageSquare,
+  MessageSquareReply,
   ExternalLink,
   QrCode,
   LogOut,
@@ -225,6 +226,12 @@ export default function DashboardLayout({
       label: "Overview",
       href: "/dashboard",
       icon: LayoutDashboard,
+    },
+    {
+      label: "Google Reviews",
+      href: "/reviews",
+      icon: MessageSquareReply,
+      badge: "AI Reply",
     },
     {
       label: "Standee Studio",
@@ -694,6 +701,8 @@ export default function DashboardLayout({
               const shortLabel =
                 item.label === "Standee Studio"
                   ? "Standee"
+                  : item.label === "Google Reviews"
+                  ? "Reviews"
                   : item.label === "Keywords & Topics"
                   ? "Keywords"
                   : item.label === "Private Feedback"
