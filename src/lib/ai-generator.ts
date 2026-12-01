@@ -1164,7 +1164,7 @@ async function generateWithGemini(
   const targetKws = (params.targetKeywords || []).filter(Boolean);
   const keywordDirective =
     targetKws.length > 0 && !isNegative
-      ? `\nROTATED LOCAL SEO KEYWORDS (MANDATORY TO WEAVE IN NATURALLY):\n- Naturally include these ${targetKws.length} target search themes smoothly inside normal conversational sentences (you may adapt plural/preposition grammar slightly so it reads 100% natural, e.g., "one of the best rooftop dining spots in Nagpur" or "great restaurant near Ved Solitaire"):\n  ${targetKws.map((k, i) => `${i + 1}. "${k}"`).join("\n  ")}\n- Do NOT dump them as a comma list or tack them awkwardly onto the end.`
+      ? `\nROTATED LOCAL SEO KEYWORDS (MANDATORY TO WEAVE IN NATURALLY):\n- Naturally include these ${targetKws.length} target search themes smoothly inside normal conversational sentences:\n  ${targetKws.map((k, i) => `${i + 1}. "${k}"`).join("\n  ")}\n- CRITICAL GRAMMAR RULE FOR KEYWORDS: Always write them in natural lowercase conversational English (never keep Title Case, brackets, or '&' symbols verbatim like a tag—e.g. write "live music and open-air terrace" or "favorite rooftop restaurant in Nagpur", never "Open-Air Terrace & Live Music Events"). Adapt plurals or prepositions slightly if needed so it reads 100% human.`
       : "";
 
   const forbiddenList = (params.forbiddenOpenings || []).filter(Boolean).slice(0, 28);

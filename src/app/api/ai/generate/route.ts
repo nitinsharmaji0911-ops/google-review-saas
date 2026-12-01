@@ -116,13 +116,22 @@ export async function POST(req: NextRequest) {
           category = fsBiz.category || clientCategory || category;
           location = fsBiz.location || clientLocation || "";
           businessId = fsBiz.id || fsBiz.slug;
-          businessKeywords = parseBusinessKeywords(fsBiz.keywords, fsBiz.seoKeywords, fsBiz.services);
+          businessKeywords = parseBusinessKeywords(fsBiz.keywords, fsBiz.seoKeywords);
+          if (businessKeywords.length === 0) {
+            const fsDoc = await FirestoreREST.getDocument("businesses", businessSlug).catch(() => null);
+            if (fsDoc) {
+              businessKeywords = parseBusinessKeywords(fsDoc.keywords, fsDoc.seoKeywords, fsDoc.services);
+            }
+          }
+          if (businessKeywords.length === 0) {
+            businessKeywords = parseBusinessKeywords(undefined, undefined, fsBiz.services);
+          }
         }
       } catch (err: any) {
         if (err && err.status === 403) throw err;
       }
 
-      // Always ensure Firestore keywords & seoKeywords are loaded if missing (e.g. when Prisma returned row without keywords column)
+      // Always ensure Firestore keywords & seoKeywords are loaded if still missing
       if (businessKeywords.length === 0) {
         try {
           const fsDoc = await FirestoreREST.getDocument("businesses", businessSlug);
