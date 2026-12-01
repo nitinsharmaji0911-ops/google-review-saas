@@ -1,9 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateReview, generateSmartTemplateReview } from "@/lib/ai-generator";
+import {
+  generateReview,
+  generateSmartTemplateReview,
+  OPENING_HOOKS_COUNT,
+  CLOSING_STYLES_COUNT,
+  PERSONAS_COUNT,
+} from "@/lib/ai-generator";
 import { prisma } from "@/lib/prisma";
-import { FirestoreDB } from "@/lib/firestore-db";
+import { FirestoreDB, FirestoreREST } from "@/lib/firestore-db";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
-import { getSession } from "@/lib/auth";
+import {
+  parseBusinessKeywords,
+  loadRotationState,
+  selectRotatedKeywords,
+  pickNonRepeatingIndex,
+  extractOpeningSignature,
+  isReviewTooSimilar,
+  recordGeneratedReview,
+} from "@/lib/review-rotation";
 
 // In-memory cache for business metadata to achieve sub-10ms business lookups
 interface CachedBusinessMeta {
@@ -11,6 +25,7 @@ interface CachedBusinessMeta {
   category: string;
   location: string;
   businessId: string;
+  keywords: string[];
   aiCallsThisMonth: number;
   monthlyAiQuota: number;
   cachedAt: number;
@@ -62,6 +77,7 @@ export async function POST(req: NextRequest) {
     let category = clientCategory || "local service";
     let location = clientLocation || "";
     let businessId: string | null = null;
+    let businessKeywords: string[] = [];
     let isQuotaExceeded = false;
 
     const cached = businessMetaCache.get(businessSlug);
@@ -70,11 +86,12 @@ export async function POST(req: NextRequest) {
       category = clientCategory || cached.category;
       location = clientLocation || cached.location;
       businessId = cached.businessId;
+      businessKeywords = cached.keywords || [];
       if (cached.aiCallsThisMonth >= cached.monthlyAiQuota) {
         isQuotaExceeded = true;
       }
     } else {
-      // Resolve from Firestore or Prisma once and cache
+      // Resolve from Firestore / DB once and cache
       try {
         const fsBiz = await FirestoreDB.getBusinessBySlug(businessSlug);
         if (fsBiz) {
@@ -99,21 +116,42 @@ export async function POST(req: NextRequest) {
           category = fsBiz.category || clientCategory || category;
           location = fsBiz.location || clientLocation || "";
           businessId = fsBiz.id || fsBiz.slug;
+          businessKeywords = parseBusinessKeywords(fsBiz.keywords, fsBiz.seoKeywords, fsBiz.services);
         }
       } catch (err: any) {
         if (err && err.status === 403) throw err;
+      }
+
+      // Always ensure Firestore keywords & seoKeywords are loaded if missing (e.g. when Prisma returned row without keywords column)
+      if (businessKeywords.length === 0) {
+        try {
+          const fsDoc = await FirestoreREST.getDocument("businesses", businessSlug);
+          if (fsDoc) {
+            businessKeywords = parseBusinessKeywords(fsDoc.keywords, fsDoc.seoKeywords, fsDoc.services);
+            if (!businessId) {
+              businessName = fsDoc.name || clientBusinessName || businessName;
+              category = fsDoc.category || clientCategory || category;
+              location = fsDoc.location || clientLocation || "";
+              businessId = fsDoc.id || fsDoc.slug;
+            }
+          }
+        } catch {}
       }
 
       if (!businessId) {
         try {
           const b = await prisma.business.findUnique({
             where: { slug: businessSlug },
+            include: { services: true },
           });
           if (b) {
             businessName = b.name || clientBusinessName || businessName;
             category = b.category || clientCategory || category;
             location = b.location || clientLocation || "";
             businessId = b.id;
+            if (businessKeywords.length === 0 && b.services?.length) {
+              businessKeywords = parseBusinessKeywords(undefined, undefined, b.services);
+            }
             if (b.aiCallsThisMonth >= b.monthlyAiQuota) {
               isQuotaExceeded = true;
             }
@@ -134,6 +172,7 @@ export async function POST(req: NextRequest) {
           category,
           location,
           businessId,
+          keywords: businessKeywords,
           aiCallsThisMonth: 0,
           monthlyAiQuota: 500,
           cachedAt: Date.now(),
@@ -145,22 +184,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Business not found or inactive." }, { status: 404 });
     }
 
-    // 4. Generate review using upgraded AI engine (Gemini Flash-Lite + 2s race timeout)
-    const result = isQuotaExceeded
-      ? {
-          review: generateSmartTemplateReview({
-            businessName,
-            category,
-            location,
-            selectedTopics: sanitizedTopics,
-            selectedServices: sanitizedServices,
-            customerComment: sanitizedComment,
-            tone: validTone,
-            rating: validRating,
-          }),
-          source: "smart_nlp" as const,
-        }
-      : await generateReview({
+    // 4. Keyword Rotation & Zero-Repetition Memory Guard
+    const rotationState = await loadRotationState(businessSlug);
+    const keywordCount = validTone === "detailed" ? 3 : 2;
+    const { picked: rotatedKeywords, nextDeck } = selectRotatedKeywords(
+      businessKeywords,
+      rotationState,
+      keywordCount
+    );
+
+    let hookIndex = pickNonRepeatingIndex(OPENING_HOOKS_COUNT, rotationState.recentHooks);
+    let personaIndex = pickNonRepeatingIndex(PERSONAS_COUNT, rotationState.recentPersonas);
+    let closingIndex = pickNonRepeatingIndex(CLOSING_STYLES_COUNT, rotationState.recentClosings);
+
+    const forbiddenOpenings = [...rotationState.recentOpenings];
+    const recentReviewSnippets = rotationState.recentReviews
+      .slice(0, 12)
+      .map((r) => r.split(/\s+/).slice(0, 14).join(" "));
+
+    let result: { review: string; source: "gemini" | "smart_nlp" };
+
+    if (isQuotaExceeded) {
+      let bestFallback = "";
+      for (let i = 0; i < 12; i++) {
+        const cand = generateSmartTemplateReview({
           businessName,
           category,
           location,
@@ -169,7 +216,110 @@ export async function POST(req: NextRequest) {
           customerComment: sanitizedComment,
           tone: validTone,
           rating: validRating,
+          targetKeywords: rotatedKeywords,
+          forbiddenOpenings,
         });
+        bestFallback = cand;
+        if (!isReviewTooSimilar(cand, rotationState.recentReviews, forbiddenOpenings, rotationState.recentHashes).isDuplicate) {
+          break;
+        }
+        const sig = extractOpeningSignature(cand, 4);
+        if (sig) forbiddenOpenings.unshift(sig);
+      }
+      result = { review: bestFallback, source: "smart_nlp" };
+    } else {
+      let avoidDraft: string | undefined;
+      result = await generateReview({
+        businessName,
+        category,
+        location,
+        selectedTopics: sanitizedTopics,
+        selectedServices: sanitizedServices,
+        customerComment: sanitizedComment,
+        tone: validTone,
+        rating: validRating,
+        targetKeywords: rotatedKeywords,
+        forbiddenOpenings,
+        recentReviewSnippets,
+        hookIndex,
+        personaIndex,
+        closingIndex,
+      });
+
+      // Deduplication Gate: up to 2 Gemini retries if opening or phrasing matches recent reviews
+      for (let retry = 1; retry <= 2; retry++) {
+        const simCheck = isReviewTooSimilar(
+          result.review,
+          rotationState.recentReviews,
+          forbiddenOpenings,
+          rotationState.recentHashes
+        );
+        if (!simCheck.isDuplicate) {
+          break;
+        }
+        console.warn(`[Anti-Repeat] Duplicate/similar review detected (${simCheck.reason}) for ${businessSlug}. Retrying (${retry}/2)...`);
+        avoidDraft = result.review;
+        const badSig = extractOpeningSignature(result.review, 4);
+        if (badSig && !forbiddenOpenings.includes(badSig)) {
+          forbiddenOpenings.unshift(badSig);
+        }
+        hookIndex = pickNonRepeatingIndex(OPENING_HOOKS_COUNT, [...rotationState.recentHooks, hookIndex]);
+        personaIndex = pickNonRepeatingIndex(PERSONAS_COUNT, [...rotationState.recentPersonas, personaIndex]);
+        closingIndex = pickNonRepeatingIndex(CLOSING_STYLES_COUNT, [...rotationState.recentClosings, closingIndex]);
+
+        result = await generateReview({
+          businessName,
+          category,
+          location,
+          selectedTopics: sanitizedTopics,
+          selectedServices: sanitizedServices,
+          customerComment: sanitizedComment,
+          tone: validTone,
+          rating: validRating,
+          targetKeywords: rotatedKeywords,
+          forbiddenOpenings,
+          recentReviewSnippets,
+          avoidDraft,
+          hookIndex,
+          personaIndex,
+          closingIndex,
+          temperatureBoost: 0.08 * retry,
+        });
+      }
+
+      // Final safety net: if still colliding after 2 retries, fall back to a verified-unique smart combinatorial review
+      if (isReviewTooSimilar(result.review, rotationState.recentReviews, forbiddenOpenings, rotationState.recentHashes).isDuplicate) {
+        for (let i = 0; i < 12; i++) {
+          const cand = generateSmartTemplateReview({
+            businessName,
+            category,
+            location,
+            selectedTopics: sanitizedTopics,
+            selectedServices: sanitizedServices,
+            customerComment: sanitizedComment,
+            tone: validTone,
+            rating: validRating,
+            targetKeywords: rotatedKeywords,
+            forbiddenOpenings,
+          });
+          result = { review: cand, source: "smart_nlp" };
+          if (!isReviewTooSimilar(cand, rotationState.recentReviews, forbiddenOpenings, rotationState.recentHashes).isDuplicate) {
+            break;
+          }
+        }
+      }
+    }
+
+    // Record immediately in memory + persist asynchronously so next customer gets brand-new keywords & phrasing
+    recordGeneratedReview({
+      businessSlug,
+      reviewText: result.review,
+      usedKeywords: rotatedKeywords,
+      nextDeck,
+      hookIndex,
+      personaIndex,
+      closingIndex,
+    });
 
     // 5. Non-blocking asynchronous persistence (does NOT block customer response)
     const persistPromises: Promise<any>[] = [

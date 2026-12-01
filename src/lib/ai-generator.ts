@@ -9,6 +9,14 @@ export interface GenerateReviewParams {
   customerComment?: string | null;
   tone?: "short" | "natural" | "detailed";
   rating?: number;
+  targetKeywords?: string[];
+  forbiddenOpenings?: string[];
+  recentReviewSnippets?: string[];
+  avoidDraft?: string;
+  hookIndex?: number;
+  personaIndex?: number;
+  closingIndex?: number;
+  temperatureBoost?: number;
 }
 
 export interface GeneratedReviewResult {
@@ -429,6 +437,7 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
     customerComment = "",
     tone = "natural",
     rating = 5,
+    targetKeywords = [],
   } = params;
 
   const validRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
@@ -436,6 +445,8 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
   const isMixed = validRating === 3;
   const locStr = location && location.trim().length > 0 ? ` in ${location.trim()}` : "";
   const catLower = (category || "").toLowerCase();
+  const primaryKw = targetKeywords[0] ? targetKeywords[0].trim() : "";
+  const secondaryKw = targetKeywords[1] ? targetKeywords[1].trim() : "";
 
   const primaryTopicRaw = selectedTopics[0] || (isNegative ? "Service" : isMixed ? "Quality" : "Quality & Service");
   const secondaryTopicRaw = selectedTopics[1] || "";
@@ -791,36 +802,68 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
   }
 
   // 7. CAFE & RESTAURANT
-  if (catLower.includes("cafe") || catLower.includes("restaurant") || catLower.includes("food") || catLower.includes("bakery") || catLower.includes("coffee") || catLower.includes("snacks")) {
-    const cafeOpenings = [
-      `Tried the food at ${businessName}${locStr} today and thoroughly enjoyed every dish!`,
-      `Honestly one of the best food spots around${locStr}.`,
-      `Had a really pleasant time dining at ${businessName}.`,
-      `Such a cozy and welcoming place to visit with family and friends!`,
-      `Grabbed a bite here and was super impressed by the fresh taste and flavors.`,
+  if (catLower.includes("cafe") || catLower.includes("restaurant") || catLower.includes("food") || catLower.includes("bakery") || catLower.includes("coffee") || catLower.includes("snacks") || catLower.includes("lounge") || catLower.includes("bar")) {
+    const forbiddenNorm = (params.forbiddenOpenings || []).map((o) => o.toLowerCase().trim());
+    const cafeOpeningsPool = [
+      `Tried the food at ${businessName}${locStr} and thoroughly enjoyed every dish!`,
+      `Booked a table at ${businessName} for an evening out and had a memorable night.`,
+      `Came over with friends to ${businessName} after hearing great feedback locally.`,
+      `Such a lively, welcoming setup for weekend dinners and group celebrations at ${businessName}!`,
+      `Grabbed dinner here recently and walked out super impressed by the fresh flavors.`,
+      `Weekend plans brought us to ${businessName}${locStr}, and the whole vibe hit the mark.`,
+      `My colleagues suggested ${businessName} after work, and it easily lived up to the hype.`,
+      `Dinner and drinks with close friends felt effortless at ${businessName}.`,
+      `Checked out ${businessName} for a celebration dinner and the hospitality stood out right away.`,
+      `Craving good multi-cuisine food led us to ${businessName}, and every course tasted spot on.`,
+      `Great evening atmosphere and attentive table service at ${businessName}${locStr}.`,
+      `Spending Saturday evening at ${businessName} was easily the highlight of our week.`,
+      `Friends from college picked ${businessName} for our catch-up dinner, and nobody wanted to leave early.`,
+      `Warm lighting, comfortable seating, and quick kitchen turnaround at ${businessName}.`,
     ];
+    const filteredOpenings = cafeOpeningsPool.filter((op) => {
+      const start4 = op.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
+      return !forbiddenNorm.includes(start4);
+    });
+    const chosenOpening = pickRandom(filteredOpenings.length > 0 ? filteredOpenings : cafeOpeningsPool);
+
+    const kwSentence = primaryKw
+      ? pickRandom([
+          `Hands down a standout ${primaryKw.toLowerCase()} if you care about both vibe and taste.`,
+          `Easily one of our favorite choices for a ${primaryKw.toLowerCase()} with great company.`,
+          `Among every ${primaryKw.toLowerCase()}, this place nails the balance of ambiance and service.`,
+          secondaryKw
+            ? `Whether you're searching for a ${primaryKw.toLowerCase()} or a ${secondaryKw.toLowerCase()}, this spot checks every box.`
+            : `For anyone looking for a reliable ${primaryKw.toLowerCase()}, this team gets it right.`,
+        ])
+      : "";
+
     const cafeBodies = [
       humanizedPrimary.experience + ".",
-      `Everything was fresh, flavorful, and served piping hot with great presentation.`,
-      `The atmosphere is relaxing with comfortable seating, good hygiene, and a great vibe.`,
-      `The staff was courteous, quick on their feet, and made sure our order arrived without delays.`,
+      `Everything arrived fresh, flavorful, and well-plated without keeping us waiting long.`,
+      `The seating feels relaxed and thoughtfully spaced out, letting our table chat comfortably.`,
+      `Our server was polite, knew the menu inside out, and kept checking in without hovering.`,
+      `Every starter and main course came out piping hot with balanced seasoning.`,
     ];
     const cafeSecondary = [
-      `Portion sizes were generous and the pricing is very reasonable for the quality.`,
-      `The kitchen maintains solid hygiene standards and the dining area is neat and tidy.`,
-      `You can tell they use genuine, fresh ingredients in their preparation.`,
+      `Portions are generous for sharing across a table, and the final bill felt very fair for the quality.`,
+      `Hygiene around the dining floor and glassware was spotless throughout the night.`,
+      `You can tell the kitchen uses fresh ingredients rather than cutting corners during rush hours.`,
+      `The background music and energy kept things upbeat without drowning out conversation.`,
     ];
-    const cafeService = primaryServiceRaw ? ` Highly recommend trying their ${primaryServiceRaw}.` : "";
+    const cafeService = primaryServiceRaw ? ` Definitely order the ${primaryServiceRaw} if it's on your list.` : "";
     const cafeClosings = [
-      `Definitely making this a regular spot for get-togethers.${commentAddon}`,
-      `Great food, welcoming staff, and fair prices.${commentAddon} 10/10!`,
-      `Will definitely be bringing friends along next time.${commentAddon}`,
+      `Already planning our next group outing here.${commentAddon}`,
+      `Solid food, sharp service, and zero complaints from anyone at our table.${commentAddon}`,
+      `Worth booking ahead on weekends so you grab a prime seat.${commentAddon}`,
+      `Easily earned a regular spot on our weekend shortlist.${commentAddon}`,
+      `Two thumbs up from our entire table for a smooth evening.${commentAddon}`,
+      `Friends visiting Nagpur will definitely be brought here next time.${commentAddon}`,
     ];
 
     if (tone === "short") {
-      return `${pickRandom(cafeOpenings)} ${pickRandom(cafeBodies)} ${pickRandom(cafeClosings)}`;
+      return `${chosenOpening} ${kwSentence ? kwSentence + " " : ""}${pickRandom(cafeBodies)} ${pickRandom(cafeClosings)}`;
     }
-    return `${pickRandom(cafeOpenings)} ${pickRandom(cafeBodies)} ${pickRandom(cafeSecondary)}${cafeService} ${pickRandom(cafeClosings)}`;
+    return `${chosenOpening} ${pickRandom(cafeBodies)} ${kwSentence ? kwSentence + " " : ""}${pickRandom(cafeSecondary)}${cafeService} ${pickRandom(cafeClosings)}`;
   }
 
   // 8. GENERAL / RETAIL SERVICES
@@ -918,14 +961,16 @@ async function callGeminiModel(
   genAI: GoogleGenerativeAI,
   modelName: string,
   prompt: string,
-  timeoutMs: number
+  timeoutMs: number,
+  temperature = 1.0
 ): Promise<string> {
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.95,
+      temperature,
+      topP: 0.95,
       ...(modelName.includes("2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
-      maxOutputTokens: 500,
+      maxOutputTokens: 520,
     },
   });
 
@@ -937,6 +982,156 @@ async function callGeminiModel(
 
   const text = result.response.text().trim();
   return text.replace(/^["']|["']$/g, "").trim();
+}
+
+export const OPENING_HOOKS_COUNT = 16;
+export const CLOSING_STYLES_COUNT = 12;
+export const PERSONAS_COUNT = 8;
+
+function getPersonasForCategory(category: string): string[] {
+  const cat = (category || "").toLowerCase();
+  if (cat.includes("restaurant") || cat.includes("cafe") || cat.includes("food") || cat.includes("lounge") || cat.includes("bar") || cat.includes("bakery") || cat.includes("snacks")) {
+    return [
+      "Couple out on a relaxed evening date night looking for great ambiance, drinks, and memorable food.",
+      "Group of friends catching up over the weekend who love good music, lively vibes, and shareable starters.",
+      "Working professional unwinding with colleagues after a busy week for dinner, drinks, and comfortable seating.",
+      "Host celebrating a birthday or small milestone with close friends who cared about hospitality and smooth reservations.",
+      "Local foodie who loves exploring multi-cuisine menus (Caribbean, North Indian, Chinese, Italian) and honest flavors.",
+      "Family out for a weekend dinner who noticed hygiene, polite table service, and fair billing without surprises.",
+      "Music and nightlife fan who came for the high-energy DJ / live music vibe and cocktails.",
+      "Regular city local hosting out-of-town guests who wanted to show them a standout skyline view and dinner spot.",
+    ];
+  }
+  if (cat.includes("nutrition") || cat.includes("supplement") || cat.includes("protein")) {
+    return [
+      "Serious lifter who verified the official importer hologram and batch scratch code right at the counter.",
+      "Regular gym-goer who trusts their honest recommendations instead of pushy upselling.",
+      "First-time customer comparing local store pricing against online marketplaces and getting immediate pickup.",
+      "Fitness enthusiast happy with fresh stock, authentic flavors, and smooth counter billing.",
+      "Athlete returning for a monthly stack restock because of reliable batch dates.",
+      "Beginner who appreciated clear dosage/nutrition guidance tailored to personal goals.",
+      "Sports nutrition buyer recommending the store to gym friends for guaranteed original products.",
+      "Long-term customer praising consistent stock availability and transparent pricing.",
+    ];
+  }
+  if (cat.includes("salon") || cat.includes("beauty") || cat.includes("makeup") || cat.includes("hair")) {
+    return [
+      "Bride or bridesmaid getting ready for a wedding or reception function needing long-lasting makeup.",
+      "Local client coming in for skincare, hydra facial, or hair spa who noticed gentle handling and hygiene.",
+      "Working woman booking a quick grooming or styling appointment before a family celebration.",
+      "First-time visitor pleasantly surprised by polite beauticians and zero rush.",
+      "Repeat client who relies on them for consistent hair styling and honest package rates.",
+      "Customer accompanied by family members who appreciated the sanitized tools and relaxing vibe.",
+      "Client thrilled with how natural and lightweight the makeup felt all evening.",
+      "Neighbor recommending the studio for spotless cleanliness and attentive staff.",
+    ];
+  }
+  return [
+    "Regular customer who appreciates consistent quality, honesty, and dependable service.",
+    "First-time visitor pleasantly surprised by smooth coordination and quick turnaround.",
+    "Careful buyer who compared nearby alternatives and felt this business gave the best overall value.",
+    "Local resident visiting with family or friends who noticed courteous hospitality and cleanliness.",
+    "Busy professional valuing punctual communication, clear billing, and zero hassle.",
+    "Word-of-mouth visitor who heard positive things locally and saw them proven true firsthand.",
+    "Returning client happy with how reliably they deliver every single visit.",
+    "Guest who appreciated patient, knowledgeable guidance without pushy sales tactics.",
+  ];
+}
+
+function getOpeningHooksForCategory(category: string): string[] {
+  const cat = (category || "").toLowerCase();
+  const isDining =
+    cat.includes("restaurant") ||
+    cat.includes("cafe") ||
+    cat.includes("food") ||
+    cat.includes("lounge") ||
+    cat.includes("bar") ||
+    cat.includes("bakery") ||
+    cat.includes("snacks");
+
+  if (isDining) {
+    return [
+      "OCCASION LEAD: Start immediately by mentioning the specific occasion or plan (birthday celebration, date night, post-work catchup, weekend outing, or family dinner) using fresh, natural wording.",
+      "DISH, DRINK OR SERVICE FIRST: Jump right into naming a specific item, cuisine, cocktail, or dish you ordered—skip any generic intro sentence.",
+      "VIEW, BREEZE OR SETTING FIRST: Open directly with a sensory observation about the atmosphere, seating, skyline view, lighting, or terrace layout.",
+      "FRIEND OR GROUP STORY: Begin casually by describing who picked the spot or who you went with, in completely original wording.",
+      "TIME-OF-DAY MOMENT: Start with the exact moment of your visit (golden-hour sunset, late Saturday night, post-office evening, weekday dinner).",
+      "CONTRAST / EXPECTATION SHIFT: Start by mentioning what you were worried about or didn't expect (e.g., weekend rush, parking, noise) and how well it turned out.",
+      "STAFF / HOSPITALITY MOMENT: Open directly with a real interaction with the host, server, or team (table help, honest menu suggestions, warm welcome).",
+      "NEIGHBORHOOD / LANDMARK CONTEXT: Start by tying your visit to being around the neighborhood or landmark naturally.",
+      "MUSIC & ENERGY LEAD: Begin directly with the music, DJ energy, live singing, or relaxed background tempo setting the tone.",
+      "VALUE & TRANSPARENCY TAKE: Open candidly around portion generosity, fair menu pricing, or zero hidden surprises.",
+      "LOYALTY WITHOUT CLICHÉS: Start from the perspective of someone who has visited more than once and noticed consistent standards (avoid 'Always my go-to').",
+      "CRISP UPFRONT VERDICT: Open with a short, grounded 4–6 word personal takeaway, then unpack what stood out.",
+      "GROUP LOGISTICS ANGLE: Start with how easy it was to get seated or accommodated as a couple, small group, or celebration table.",
+      "MENU EXPLORATION ANGLE: Begin by saying you wanted to try a different cuisine or specialty drink and landed on this choice.",
+      "SPONTANEOUS LAST-MINUTE PLAN: Start by mentioning a last-minute plan or sudden craving that turned into a great evening.",
+      "MORNING-AFTER REFLECTION: Start naturally as someone looking back on last night's great food and outing while scrolling Maps.",
+    ];
+  }
+
+  return [
+    "NEED / PROBLEM FIRST: Start immediately by explaining the specific need, project, booking, or purchase that brought you here.",
+    "SPECIFIC SERVICE FIRST: Jump right into naming the exact service, treatment, room, or deliverable you experienced—skip any generic intro.",
+    "STAFF / EXPERTISE IMPRESSION: Open directly with a real moment showing how patient, clear, or helpful the team or owner was.",
+    "RECOMMENDATION / DISCOVERY STORY: Begin casually by explaining how you found or picked this business locally.",
+    "CONVENIENCE & SPEED ANGLE: Start by highlighting how smooth, fast, or hassle-free the turnaround or check-in felt.",
+    "HYGIENE & ENVIRONMENT LEAD: Open with a grounded observation about cleanliness, organization, comfort, or peace of mind.",
+    "FAIR PRICING & TRANSPARENCY TAKE: Open candidly about honest rates, zero hidden charges, or clear communication.",
+    "CONTRAST / EXPECTATION SHIFT: Start by noting an initial concern you had before visiting and how effortlessly they handled it.",
+    "LOYALTY / REPEAT TRUST: Start as someone who has come back more than once because their standards never slip.",
+    "CRISP UPFRONT VERDICT: Open with a sharp 4–6 word personal takeaway, then explain the details behind it.",
+    "TIMING & SCHEDULING ANGLE: Begin around when you visited or how smoothly your appointment/request was handled on time.",
+    "RESULT / OUTCOME FIRST: Start with the end result you walked away with (glow, clean stay, smooth filing, real leads, genuine product).",
+    "COMPARISON TAKEAWAY: Start by briefly mentioning comparing nearby options and why this business stood out practically.",
+    "FAMILY / TEAM CONTEXT: Begin by mentioning who you came with or who the service helped.",
+    "LOCATION & ACCESSIBILITY CONTEXT: Start by tying your visit naturally to the neighborhood, landmark, or easy access.",
+    "CANDID REFLECTION: Open naturally like someone sharing an honest recommendation to friends in a group chat.",
+  ];
+}
+
+function getClosingStylesForCategory(category: string): string[] {
+  const cat = (category || "").toLowerCase();
+  const isDining =
+    cat.includes("restaurant") ||
+    cat.includes("cafe") ||
+    cat.includes("food") ||
+    cat.includes("lounge") ||
+    cat.includes("bar") ||
+    cat.includes("bakery") ||
+    cat.includes("snacks");
+
+  if (isDining) {
+    return [
+      "End with a practical tip for future visitors (e.g., reserving a table on weekends, arriving around sunset, or what seating to ask for).",
+      "End by naming a specific dish, drink, or corner you want to try next time you're back.",
+      "End with a relaxed, understated thumbs-up like a real person texting a friend—avoid exclamation spam.",
+      "End by highlighting who this place fits best (date nights, office groups, birthday tables, or casual dinners).",
+      "End with a brief genuine note praising the kitchen/bar or service team's consistency.",
+      "End casually mentioning bringing visiting friends or colleagues along next time.",
+      "End by tying back to fair pricing and why it beats noisy or overpriced alternatives nearby.",
+      "End with a quick honest 5-star wrap-up without using 'Will definitely be back for sure' or 'Highly recommend'.",
+      "End by noting the smooth pace of the evening and effortless vibe.",
+      "End warmly acknowledging how well your celebration or catch-up went.",
+      "End with a crisp two-sentence closing thought on ambiance + taste balance.",
+      "End naturally by praising both the location convenience and overall hospitality.",
+    ];
+  }
+
+  return [
+    "End with a practical tip for future customers or visitors.",
+    "End with a relaxed, understated endorsement without exclamation spam.",
+    "End by highlighting who would benefit most from their service.",
+    "End with a brief genuine appreciation for the team's responsiveness and care.",
+    "End casually mentioning recommending them to friends, family, or colleagues.",
+    "End by tying back to honest, transparent pricing and zero hidden surprises.",
+    "End with a grounded 5-star summary without clichés like 'Will definitely be back for sure'.",
+    "End by noting the overall peace of mind and smooth experience from start to finish.",
+    "End warmly acknowledging how smoothly your booking, stay, or request went.",
+    "End by mentioning why they remain a dependable local choice.",
+    "End with a crisp closing thought balancing quality and speed.",
+    "End naturally by praising both location convenience and professional conduct.",
+  ];
 }
 
 async function generateWithGemini(
@@ -954,26 +1149,42 @@ async function generateWithGemini(
     detailed: "5-7 comprehensive sentences with rich detail and depth (around 120-160 words). Sounds like an active Google Local Guide explaining the entire experience, services, staff, and practical tips.",
   }[params.tone || "natural"];
 
-  const randomStyles = [
-    "Customer who values authenticity and checked the product seals or verified genuine quality.",
-    "Regular customer or local resident who appreciates honest recommendations and fair rates.",
-    "First-time buyer who was pleasantly surprised by the quick service and helpful advice.",
-    "Customer who compared options or prices and found this business to be the best choice in the area.",
-    "Passionate enthusiast who is really happy with the performance, quality, and results.",
-  ];
-  const selectedStyle = pickRandom(randomStyles);
+  const personas = getPersonasForCategory(params.category);
+  const personaIdx = typeof params.personaIndex === "number" ? params.personaIndex % personas.length : Math.floor(Math.random() * personas.length);
+  const selectedStyle = personas[personaIdx];
 
-  const DYNAMIC_OPENING_HOOKS = [
-    "DIRECT PRODUCT/SERVICE FIRST: Open directly by naming the specific item, service, dish, room, or work you experienced (e.g., 'Ordered the...', 'Got my phone screen repaired here...', 'Booked a family room here...', 'Restocked on my workout protein...').",
-    "SITUATIONAL REASON / PURPOSE: Open with what prompted your visit or the situation you were in (e.g., 'Needed urgent assistance with...', 'Was driving through the highway and needed a comfortable place to halt...', 'Had an event coming up and wanted...').",
-    "RECOMMENDATION OR LOCAL DISCOVERY: Open with how you came across the business (e.g., 'A friend from the area suggested...', 'Found this spot while looking for reliable...', 'Decided to check them out after hearing positive word of mouth...').",
-    "HONEST PRICING & VALUE FIRST: Open with a candid remark on transparency, rates, or value (e.g., 'Very fair pricing without any hidden charges...', 'Reasonable rates compared to other shops nearby...', 'Felt like total value for money...').",
-    "STAFF & OWNER IMPRESSION: Open with how the team or owner treated you (e.g., 'The owner was extremely courteous and explained everything...', 'Appreciated the humble and patient staff...', 'The team didn't push unnecessary products...').",
-    "REPEAT / LOYAL CUSTOMER: Open as someone who visits or relies on them regularly (e.g., 'Been coming here for a couple of months now...', 'Second time getting work done here and...', 'Always my go-to place whenever I need...').",
-    "ATMOSPHERE & CLEANLINESS: Open with the hygiene, tidiness, or vibe (e.g., 'Spotless, neat setup and very well maintained...', 'Very calm and clean atmosphere...', 'Super organized store layout...').",
-    "CONVERSATIONAL CASUAL OPENER: Open naturally like a text message to a buddy (e.g., 'Super smooth experience from start to finish...', 'Can easily vouch for the service here...', 'Honestly really impressed with how quickly they sorted this...').",
-  ];
-  const chosenOpeningHook = pickRandom(DYNAMIC_OPENING_HOOKS);
+  const openingHooks = getOpeningHooksForCategory(params.category);
+  const hookIdx = typeof params.hookIndex === "number" ? params.hookIndex % openingHooks.length : Math.floor(Math.random() * openingHooks.length);
+  const chosenOpeningHook = openingHooks[hookIdx];
+
+  const closingStyles = getClosingStylesForCategory(params.category);
+  const closingIdx = typeof params.closingIndex === "number" ? params.closingIndex % closingStyles.length : Math.floor(Math.random() * closingStyles.length);
+  const chosenClosingStyle = closingStyles[closingIdx];
+
+  const targetKws = (params.targetKeywords || []).filter(Boolean);
+  const keywordDirective =
+    targetKws.length > 0 && !isNegative
+      ? `\nROTATED LOCAL SEO KEYWORDS (MANDATORY TO WEAVE IN NATURALLY):\n- Naturally include these ${targetKws.length} target search themes smoothly inside normal conversational sentences (you may adapt plural/preposition grammar slightly so it reads 100% natural, e.g., "one of the best rooftop dining spots in Nagpur" or "great restaurant near Ved Solitaire"):\n  ${targetKws.map((k, i) => `${i + 1}. "${k}"`).join("\n  ")}\n- Do NOT dump them as a comma list or tack them awkwardly onto the end.`
+      : "";
+
+  const forbiddenList = (params.forbiddenOpenings || []).filter(Boolean).slice(0, 28);
+  const recentSnippets = (params.recentReviewSnippets || []).filter(Boolean).slice(0, 12);
+  const antiRepeatBlock =
+    forbiddenList.length > 0 || recentSnippets.length > 0 || params.avoidDraft
+      ? `\nSTRICT ZERO-REPETITION MEMORY (DO NOT REPEAT OR COPY ANY OF THESE):\n${
+          forbiddenList.length > 0
+            ? `- FORBIDDEN STARTING WORDS (Your first 4 words MUST BE COMPLETELY DIFFERENT from ALL of these previously used openings):\n  ${forbiddenList.map((o) => `"${o}..."`).join(", ")}\n`
+            : ""
+        }${
+          recentSnippets.length > 0
+            ? `- RECENT REVIEWS ALREADY POSTED FOR THIS BUSINESS (Use completely different sentence structures, opening phrasing, vocabulary, and endings from all of these):\n  ${recentSnippets.map((s, i) => `[${i + 1}] "${s}..."`).join("\n  ")}\n`
+            : ""
+        }${
+          params.avoidDraft
+            ? `- REJECTED SIMILAR DRAFT (Too close to an older review—write a 100% fresh angle & completely new opening):\n  "${params.avoidDraft.slice(0, 120)}..."\n`
+            : ""
+        }`
+      : "";
 
   let sentimentInstructions = "";
   if (isNegative) {
@@ -996,63 +1207,58 @@ CRITICAL SENTIMENT REQUIREMENT: THIS IS AN AVERAGE / MIXED 3-STAR REVIEW.
   } else {
     sentimentInstructions = `
 CRITICAL SENTIMENT REQUIREMENT: THIS IS A POSITIVE ${rating}-STAR REVIEW.
-- Warm, enthusiastic, authentic appreciation for the highlights (${params.selectedTopics.length > 0 ? params.selectedTopics.join(", ") : "great quality and friendly service"}).
-- End naturally for a positive review (e.g. "Definitely coming back!", "10/10!", "Highly recommend!", "Will be back for sure!").`;
+- Warm, authentic appreciation for the highlights (${params.selectedTopics.length > 0 ? params.selectedTopics.join(", ") : "great quality and friendly service"}).
+- Closing Directive: ${chosenClosingStyle}`;
   }
 
-  const prompt = `You are a genuine local customer writing a real, authentic Google Maps review on your smartphone for "${params.businessName}" (${params.category}${params.location ? `, located in ${params.location}` : ""}).
+  const uniqueEntropyToken = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const prompt = `You are a genuine local customer writing a 100% original, authentic Google Maps review on your smartphone for "${params.businessName}" (${params.category}${params.location ? `, located in ${params.location}` : ""}). [Session Variation ID: ${uniqueEntropyToken}]
 
 Star Rating: ${rating}/5
-Perspective Angle: ${selectedStyle}
-Mandatory Starting Hook: ${chosenOpeningHook}
+Customer Persona: ${selectedStyle}
+Mandatory Opening Strategy: ${chosenOpeningHook}
 Selected Customer Highlights: ${params.selectedTopics.length > 0 ? params.selectedTopics.join(", ") : "Great quality, genuine service"}
 Specific Items/Services: ${params.selectedServices.length > 0 ? params.selectedServices.join(", ") : "None"}
 Customer Note: ${params.customerComment ? `"${params.customerComment}"` : "None"}
 Target Length: ${toneLength}
-
+${keywordDirective}
 ${sentimentInstructions}
+${antiRepeatBlock}
 
-CRITICAL RULES TO MAKE THIS 100% HUMAN AND ZERO PERCENT AI:
+CRITICAL RULES TO MAKE THIS 100% HUMAN AND ZERO PERCENT AI OR REPETITIVE:
 1. WRITE LIKE A REAL HUMAN TYPING A DETAILED REVIEW ON A PHONE:
    - Use simple, straightforward everyday words. Keep it natural, relaxed, and conversational.
    - Contractions ("wasn't", "didn't", "we've", "it's") make it sound authentic and human.
-   - Mention real situational context naturally (e.g., "visited with family", "checked in after a long travel", "found them through a friend's recommendation", "came in after office hours").
-   - WRITE A SUBSTANTIAL, COMPREHENSIVE REVIEW (DO NOT WRITE A TINY 1-2 LINE SUMMARY):
-     * The review MUST have real substance, body, and descriptive depth matching Target Length (${toneLength}).
-     * Walk through the full visit: what brought you in, how the staff received you, specific observations on the service/quality/hygiene/timing, fair pricing or value, and who you'd recommend it to.
-     * Do NOT stop after just 1 or 2 shallow lines. A helpful, credible review gives readers real specifics to trust.
+   - WRITE A SUBSTANTIAL, COMPREHENSIVE REVIEW matching Target Length (${toneLength}).
+   - Walk through the real experience: context of your visit, what stood out, food/service/ambiance details, and a grounded conclusion.
 2. STRICT BANNED REVIEW OPENINGS (CRITICAL - NEVER START WITH ANY OF THESE):
-   - ABSOLUTELY FORBIDDEN: Never start with "Stopped by...", "Dropped by...", "Dropped in...", "Stopped in...", "Popped into...", "Popped in...", "Swung by...", "I stopped by...", "We dropped by...", "Just stopped by...", "Just dropped by...", or any other variation of stopping or dropping by. These make reviews sound repetitive, robotic, and like generic AI spam.
-   - NEVER start with generic: "I recently visited...", "Had the pleasure of visiting...", "If you are looking for...", "Look no further...".
-   - Every single review MUST have completely distinct, fresh first 3-5 words matching the assigned Mandatory Starting Hook above.
-3. ABSOLUTELY BANNED AI CLICHÉS & PATTERNS (NEVER USE ANY OF THESE):
+   - ABSOLUTELY FORBIDDEN: Never start with "Stopped by...", "Dropped by...", "Dropped in...", "Stopped in...", "Popped into...", "Popped in...", "Swung by...", "Visited...", "First time at...", "First time visiting...", "Had a really pleasant...", "Honestly one of the...", "Always my go-to...", "Very calm and clean...", "Very fair pricing...", "Felt like total value...", "Found this spot while...", "Decided to check them...", "Appreciated the humble...", "Spotless, neat setup...", or "I recently visited...".
+   - Invent a completely fresh, original first 5 words tailored to the Mandatory Opening Strategy above.
+3. STRICT BANNED REPETITIVE CLICHÉS & ENDINGS:
    - Never say: "hidden gem", "nestled in", "from the moment I walked in", "look no further", "a testament to", "truly shines", "kudos to", "epitome of", "pleasantly surprised", "exceeded all expectations", "whether you are looking for...", "delightful", "impressed beyond measure".
-   - Never use marketing/PR voice or sound like a commercial brochure.
-   - Never use repetitive sentence templates like "Not only X, but also Y".
-   - Do NOT start with "Super clean and well-stocked store!" or "Picked up some...".
+   - Avoid overused endings like "Will definitely be back for sure!", "Definitely coming back!", or "10/10!" unless fitting naturally—follow the Closing Directive instead.
+   - Never mention checking "product seals" or "batch codes" unless the business is a supplement/nutrition store.
 4. MATCH THE BUSINESS CONTEXT NATURALLY (${params.category}):
-   - If hotel, lodge, or yatri nivas (e.g. Asha Yatry Nivas in Kolhapur):
-     Talk like a real person visiting Kolhapur for temple darshan or work. Mention clean bedsheets, neat washroom, geyser/hot water in the morning, safe stay with family, easy auto/rickshaw availability, peaceful sleep, and humble front desk.
-   - If accounting, bookkeeping, or corporate advisory (e.g. Axon Accounting in Dubai):
-     Talk like a pragmatic business owner in UAE. Mention fast VAT filing, zero tax penalties, clear bank account paperwork, responsive on WhatsApp/phone, and total peace of mind without confusing jargon.
-   - If digital marketing, media agency, or welurik.media in Nagpur:
-     Talk like a local Nagpur entrepreneur or shop owner who got real customer inquiries, phone calls, and revenue growth through their ads and reels.
-   - If adventure or kayaking:
-     Talk about calm water, relaxing mangrove trail, instructor who kept everyone safe, life jackets, and memorable photos.
-   - If supplement/nutrition store:
-     Talk about checking the scratch code/seal on the spot, genuine authorized stock, reasonable pricing, and non-pushy staff.
+   - If restaurant, rooftop lounge, bar, or cafe: talk naturally about seating/breeze, lighting or skyline view, starter/dish flavors, drinks/cocktails, music or DJ/live vibe, table pacing, and practical tips like evening timing or reservations.
+   - If hotel, lodge, or yatri nivas (e.g. Asha Yatry Nivas in Kolhapur): talk like a traveler visiting for temple darshan or work—bedsheets, neat washroom, hot water, family safety, station/temple proximity, front desk.
+   - If accounting/corporate advisory: fast VAT/corporate tax filing, zero penalties, responsive WhatsApp support, clean paperwork.
+   - If digital marketing/media agency: real leads, calls, revenue growth from ads and reels.
+   - If salon/beauty studio: long-lasting makeover, gentle skin/hair care, sanitized tools, patient stylists.
 5. Output ONLY the raw review text. No quotes. No introductory notes. No hashtags.`;
+
+  const temp = Math.min(1.2, Math.max(0.85, 1.0 + (params.temperatureBoost || 0)));
 
   // Try gemini-3.5-flash-lite first for lightning fast (~1s) review generation.
   // If it hits rate limit (429) or errors, failover to gemini-3.6-flash.
   let rawReview: string;
   try {
-    rawReview = await callGeminiModel(genAI, "gemini-3.5-flash-lite", prompt, 6500);
+    rawReview = await callGeminiModel(genAI, "gemini-3.5-flash-lite", prompt, 6500, temp);
   } catch (err: any) {
     const isRateLimit = err?.message?.includes("429") || err?.status === 429;
     console.warn(`Gemini 3.5-flash-lite failed (${isRateLimit ? "429 Rate Limit" : err?.message}), attempting failover to gemini-3.6-flash...`);
     try {
-      rawReview = await callGeminiModel(genAI, "gemini-3.6-flash", prompt, 6500);
+      rawReview = await callGeminiModel(genAI, "gemini-3.6-flash", prompt, 6500, temp);
     } catch (fallbackErr: any) {
       console.warn("Gemini failover also failed, will use smart combinatorial NLP:", fallbackErr?.message);
       throw fallbackErr;
