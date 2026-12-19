@@ -562,7 +562,7 @@ export default function DashboardLayout({
                 </div>
                 <h2 className="text-2xl font-black text-slate-950 tracking-tight">Activate Your Workspace</h2>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Complete your one-time payment of <strong>₹1,999 only</strong> to unlock your analytics dashboard, QR standee studio, and start getting 5-star Google reviews.
+                  Complete your one-time payment of <strong>₹1,999 only</strong> to unlock your analytics dashboard, QR standee studio, and collect authentic Google reviews.
                 </p>
               </div>
 
@@ -589,7 +589,7 @@ export default function DashboardLayout({
                   </div>
                   <div className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="font-semibold text-slate-900">10x More 5-star reviews (AI writes them in 5 secs)</span>
+                    <span className="font-semibold text-slate-900">10x More authentic Google reviews (editable AI drafts in 5 secs)</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

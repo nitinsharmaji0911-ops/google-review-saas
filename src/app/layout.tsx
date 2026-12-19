@@ -18,7 +18,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://review.welurik.com"),
   title: {
-    default: "Welurik Review — Turn Happy Customers into 5-Star Google Reviews",
+    default: "Welurik Review — Collect Authentic Google Reviews in 30 Seconds",
     template: "%s | Welurik Review",
   },
   description:
@@ -46,9 +46,9 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: "https://review.welurik.com",
     siteName: "Welurik Review",
-    title: "Welurik Review — Turn Happy Customers into 5-Star Google Reviews",
+    title: "Welurik Review — Collect Authentic Google Reviews in 30 Seconds",
     description:
-      "AI-powered QR standees and 30-second review assistant to multiply your Google Maps 5-star reviews and dominate local search rankings.",
+      "AI-powered QR standees and 30-second editable review assistant to grow your authentic Google Maps reviews and local visibility.",
     images: [
       {
         url: "/welurik-review-light.png",
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Welurik Review — Turn Happy Customers into 5-Star Google Reviews",
+    title: "Welurik Review — Collect Authentic Google Reviews in 30 Seconds",
     description:
       "AI-powered QR standees and 30-second review assistant to multiply your Google Maps reviews in 30 seconds.",
     images: ["/welurik-review-light.png"],

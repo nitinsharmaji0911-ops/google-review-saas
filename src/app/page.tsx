@@ -376,8 +376,8 @@ export default function LandingPage() {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="text-[26px] xs:text-[34px] sm:text-5xl lg:text-[60px] font-black text-black tracking-[-0.035em] leading-[1.1] sm:leading-[1.04]"
             >
-              Turn Happy Customers <br className="hidden xs:inline" />
-              into <span className="text-[#15803D] underline decoration-4 decoration-[#15803D]/30">5-Star Reviews</span>
+              Turn Every Visit <br className="hidden xs:inline" />
+              into <span className="text-[#15803D] underline decoration-4 decoration-[#15803D]/30">Authentic Reviews</span>
             </motion.h1>
 
             {/* Subtitle */}
@@ -708,7 +708,7 @@ export default function LandingPage() {
               </div>
               <h3 className="text-base font-black text-black">Tap What They Loved</h3>
               <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                Customers tap simple pills (e.g. "Great Coffee", "Fast Wi-Fi"). AI instantly crafts a genuine, polite, keyword-rich 5-star review.
+                Customers pick what they experienced (e.g. "Great Coffee", "Fast Wi-Fi") and AI drafts an editable, natural review in seconds.
               </p>
             </div>
             <div className="relative rounded-2xl border-2 border-black overflow-hidden shadow-[2px_2px_0px_#000000] mt-2 group">
@@ -718,7 +718,7 @@ export default function LandingPage() {
                 className="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute bottom-2 left-2 bg-[#15803D] text-white text-[10px] font-black px-2.5 py-0.5 rounded-md border border-black shadow-[1px_1px_0px_#000000]">
-                AI 5-Star Generator
+                Editable AI Drafts
               </div>
             </div>
           </motion.div>
@@ -887,7 +887,7 @@ export default function LandingPage() {
               <ul className="space-y-1.5 text-xs text-slate-700 font-medium">
                 <li className="flex items-start gap-2">
                   <span className="text-[#15803D] font-bold">✓</span>
-                  <span>Catch complaints before customers post online</span>
+                  <span>Direct private feedback option alongside Google reviews</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="text-[#15803D] font-bold">✓</span>
@@ -1281,7 +1281,7 @@ export default function LandingPage() {
           className="bg-white border-[3px] border-black rounded-[32px] sm:rounded-[36px] p-7 sm:p-14 space-y-5 shadow-[6px_6px_0px_#000000] sm:shadow-[8px_8px_0px_#000000] relative overflow-hidden"
         >
           <h2 className="text-2xl sm:text-4xl lg:text-[42px] font-black text-black tracking-tight leading-[1.15] relative z-10">
-            Start Collecting 5-Star Reviews Today
+            Start Collecting Authentic Reviews Today
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 max-w-lg mx-auto font-medium leading-relaxed relative z-10">
             Outsmart your competitors with Welurik Review and grow your business with our 30-second review assistant.
@@ -1305,7 +1305,7 @@ export default function LandingPage() {
         ========================================================================
       */}
       <footer className="w-full max-w-[1080px] mx-auto px-4 sm:px-8 py-6 pb-24 md:pb-6 border-t-2 border-black/10 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 font-medium gap-4 z-10 text-center sm:text-left">
-        <p>© 2026 Welurik Review. Built for local businesses to collect authentic 5-star Google reviews.</p>
+        <p>© 2026 Welurik Review. Built for local businesses to collect genuine, honest Google reviews.</p>
         <div className="flex flex-wrap items-center justify-center gap-4 font-semibold text-slate-700 text-xs">
           <Link href="/privacy" className="hover:text-black transition-colors">Privacy Policy</Link>
           <Link href="/terms" className="hover:text-black transition-colors">Terms</Link>

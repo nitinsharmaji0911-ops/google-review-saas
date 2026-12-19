@@ -65,7 +65,7 @@ def generate_midnight_card(business_name, qr_filename, headline, out_filename, s
     draw.text((width // 2, 604), headline, fill=(251, 191, 36), font=font_headline, anchor="mm")
 
     # 6. Subtitle Instructions
-    line1 = sub_line1 or "Scan with your phone to leave a quick 5-star Google review"
+    line1 = sub_line1 or "Scan with your phone to share an honest Google review"
     line2 = sub_line2 or "& support our team!"
     draw.text((width // 2, 642), line1, fill=(156, 163, 175), font=font_sub, anchor="mm")
     draw.text((width // 2, 664), line2, fill=(156, 163, 175), font=font_sub, anchor="mm")

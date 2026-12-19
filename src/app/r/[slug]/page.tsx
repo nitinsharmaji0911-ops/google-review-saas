@@ -12,7 +12,6 @@ import {
   ArrowLeft,
   AlertCircle,
 } from "lucide-react";
-import confetti from "canvas-confetti";
 import Link from "next/link";
 import { parseTopicItem, parseServiceItem } from "@/lib/sanitize-items";
 
@@ -49,8 +48,8 @@ export default function CustomerReviewPage() {
   const [error, setError] = useState("");
   const [isExpired, setIsExpired] = useState(false);
 
-  // Customer Selections
-  const [rating, setRating] = useState(5);
+  // Customer Selections (0 = unselected so there is zero pre-filled rating bias)
+  const [rating, setRating] = useState(0);
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [customerComment, setCustomerComment] = useState("");
@@ -124,6 +123,11 @@ export default function CustomerReviewPage() {
 
   const handleGenerate = async (targetTone: "short" | "natural" | "detailed" = tone) => {
     if (!business) return;
+
+    if (rating < 1 || rating > 5) {
+      setGenError("Please select your star rating (1–5) above first.");
+      return;
+    }
 
     if (toneCache[targetTone]) {
       setTone(targetTone);
@@ -211,18 +215,7 @@ export default function CustomerReviewPage() {
       }
     }
 
-    // 2. Confetti celebration only for 4 & 5 star reviews
-    if (rating >= 4) {
-      try {
-        confetti({
-          particleCount: 80,
-          spread: 60,
-          origin: { y: 0.7 },
-        });
-      } catch {}
-    }
-
-    // 3. Track conversion analytics
+    // 2. Track conversion analytics (neutral across all star ratings)
     fetch("/api/analytics/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -332,7 +325,7 @@ const DEFAULT_MIXED_TOPICS = [
   const businessPositiveTopics = allTopics.filter((t) => t.type !== "issue");
 
   let activeTopics: { id: string; name: string; type: "positive" | "issue" }[] = [];
-  if (rating <= 2) {
+  if (rating > 0 && rating <= 2) {
     activeTopics = businessIssueTopics.length > 0
       ? [
           ...businessIssueTopics,
@@ -399,7 +392,7 @@ const DEFAULT_MIXED_TOPICS = [
               transition={{ duration: 0.25 }}
               className="bg-white rounded-[28px] p-5 sm:p-6 shadow-sm border border-slate-200/70 space-y-5"
             >
-              {/* Star Rating with Confetti on 5 Stars */}
+              {/* Star Rating (Neutral & Unselected Initially) */}
               <div className="text-center">
                 <label className="block text-xs font-semibold text-slate-600 mb-2">
                   Rate Your Visit
@@ -409,26 +402,17 @@ const DEFAULT_MIXED_TOPICS = [
                     <motion.button
                       key={star}
                       type="button"
-                      whileHover={{ scale: 1.25 }}
-                      whileTap={{ scale: 0.8 }}
+                      whileHover={{ scale: 1.2 }}
+                      whileTap={{ scale: 0.85 }}
                       onClick={() => {
-                        const prevRatingTier = rating <= 2 ? "neg" : rating === 3 ? "mix" : "pos";
+                        const prevRatingTier = rating === 0 ? "none" : rating <= 2 ? "neg" : rating === 3 ? "mix" : "pos";
                         const newRatingTier = star <= 2 ? "neg" : star === 3 ? "mix" : "pos";
-                        if (prevRatingTier !== newRatingTier) {
+                        if (prevRatingTier !== "none" && prevRatingTier !== newRatingTier) {
                           setSelectedTopics([]);
                         }
                         setRating(star);
+                        setGenError("");
                         setToneCache({});
-                        if (star === 5) {
-                          try {
-                            confetti({
-                              particleCount: 35,
-                              spread: 55,
-                              origin: { y: 0.35 },
-                              colors: ["#16A34A", "#22C55E", "#F59E0B"],
-                            });
-                          } catch {}
-                        }
                       }}
                       className="p-1.5 sm:p-1 focus:outline-none transition-transform cursor-pointer"
                     >
@@ -436,51 +420,29 @@ const DEFAULT_MIXED_TOPICS = [
                         className={`w-8 h-8 sm:w-7 sm:h-7 transition-colors ${
                           star <= rating
                             ? "fill-amber-400 text-amber-400"
-                            : "text-slate-200 fill-slate-100"
+                            : "text-slate-300 fill-slate-50 hover:text-amber-300"
                         }`}
                       />
                     </motion.button>
                   ))}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1 font-semibold">
+                  {rating === 0 && "Tap a star above to rate your experience"}
                   {rating === 5 && "⭐ 5 Stars • Excellent Experience"}
                   {rating === 4 && "⭐ 4 Stars • Very Good"}
                   {rating === 3 && "⭐ 3 Stars • Good"}
                   {rating === 2 && "⭐ 2 Stars • Fair"}
                   {rating === 1 && "⭐ 1 Star • Needs Improvement"}
                 </p>
-
-                {/* Optional Customer Choice: Private Note to Management (Never forced) */}
-                {rating <= 3 && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="p-3 bg-amber-50/90 border border-amber-200/80 rounded-2xl text-left space-y-1 mt-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-amber-900 flex items-center gap-1">
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        Have a concern?
-                      </span>
-                      <Link
-                        href={`/r/${slug}/feedback`}
-                        className="text-[10px] font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-2 py-0.5 rounded-lg transition-colors inline-flex items-center gap-0.5 shrink-0"
-                      >
-                        Message Owner Privately ➔
-                      </Link>
-                    </div>
-                    <p className="text-[10.5px] text-amber-800/80 leading-relaxed">
-                      You can send a direct note to management, or proceed below to generate and post your review on Google.
-                    </p>
-                  </motion.div>
-                )}
               </div>
 
               {/* Quick Tags / Topics */}
               {activeTopics.length > 0 && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-2.5">
-                    {rating <= 2
+                    {rating === 0
+                      ? "What stood out? (Optional)"
+                      : rating <= 2
                       ? "What went wrong? (Optional)"
                       : rating === 3
                       ? "What was your experience? (Optional)"
@@ -600,14 +562,20 @@ const DEFAULT_MIXED_TOPICS = [
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    {rating <= 2
-                      ? `Generate ${rating}-Star Review`
-                      : rating === 3
-                      ? `Generate 3-Star Review`
-                      : `Generate ${rating}-Star Review`}
+                    {rating > 0 ? `Draft ${rating}-Star Review` : "Draft My Review"}
                   </>
                 )}
               </motion.button>
+
+              {/* Equal, Optional Private Feedback Link Across All Ratings */}
+              <div className="text-center pt-1">
+                <Link
+                  href={`/r/${slug}/feedback`}
+                  className="text-[11px] font-medium text-slate-400 hover:text-slate-700 transition-colors underline underline-offset-2"
+                >
+                  Prefer to message management privately instead?
+                </Link>
+              </div>
             </motion.div>
           ) : (
             <motion.div
@@ -646,7 +614,7 @@ const DEFAULT_MIXED_TOPICS = [
               <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
                 {[
                   { id: "short", label: "Short" },
-                  { id: "natural", label: "Balanced" },
+                  { id: "natural", label: "Medium" },
                   { id: "detailed", label: "Detailed" },
                 ].map((t) => (
                   <button
@@ -771,7 +739,7 @@ const DEFAULT_MIXED_TOPICS = [
                 </a>
               ) : (
                 <p className="text-center text-[11px] text-slate-400">
-                  Review is copied automatically. Simply paste and post on Google!
+                  Please edit the draft if needed so it reflects your genuine experience before posting on Google.
                 </p>
               )}
             </div>

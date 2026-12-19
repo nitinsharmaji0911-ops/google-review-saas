@@ -195,7 +195,7 @@ export async function POST(req: NextRequest) {
 
     // 4. Keyword Rotation & Zero-Repetition Memory Guard
     const rotationState = await loadRotationState(businessSlug);
-    const keywordCount = validTone === "detailed" ? 3 : 2;
+    const keywordCount = validTone === "short" ? 1 : validTone === "detailed" ? 3 : 2;
     const { picked: rotatedKeywords, nextDeck } = selectRotatedKeywords(
       businessKeywords,
       rotationState,

@@ -27,7 +27,7 @@ export default function QRStudioPage() {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [template, setTemplate] = useState<"midnight" | "minimal" | "tent">("midnight");
   const [headline, setHeadline] = useState("Enjoyed your visit today?");
-  const [subheadline, setSubheadline] = useState("Scan with your phone to leave a quick 5-star Google review & support our team!");
+  const [subheadline, setSubheadline] = useState("Scan with your phone to share your honest feedback on Google!");
   const [copiedLink, setCopiedLink] = useState(false);
 
   const standeeRef = useRef<HTMLDivElement>(null);
@@ -249,7 +249,7 @@ export default function QRStudioPage() {
     } else {
       doc.setTextColor(0.20, 0.10, 0, 0.55); // Slate
     }
-    const sub = subheadline || "Scan with your phone to leave a quick 5-star Google review & support our team!";
+    const sub = subheadline || "Scan with your phone to share your honest feedback on Google!";
     doc.text(sub, offsetX + 2, offsetY + 4.62, { align: "center", maxWidth: 3.1 });
 
     // 9. Clean Subtle Footer Divider Line

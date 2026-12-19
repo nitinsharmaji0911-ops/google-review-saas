@@ -837,36 +837,51 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
         ])
       : "";
 
+    const capitalizeFirst = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+    const isFoodOrDrinkService = /\b(dish|dishes|cocktail|cocktails|drink|drinks|mocktail|coffee|food|biryani|pizza|pasta|starter|specialties|dinner|snack)\b/i.test(primaryServiceRaw);
+    const cafeService = primaryServiceRaw
+      ? isFoodOrDrinkService
+        ? ` Definitely try the ${primaryServiceRaw} if you visit.`
+        : ` Their ${primaryServiceRaw} setup really stood out.`
+      : "";
+
     const cafeBodies = [
-      humanizedPrimary.experience + ".",
+      capitalizeFirst(humanizedPrimary.experience) + ".",
       `Everything arrived fresh, flavorful, and well-plated without keeping us waiting long.`,
       `The seating feels relaxed and thoughtfully spaced out, letting our table chat comfortably.`,
       `Our server was polite, knew the menu inside out, and kept checking in without hovering.`,
       `Every starter and main course came out piping hot with balanced seasoning.`,
+      `Drinks and plates came out right on pace with zero mix-ups at our table.`,
     ];
     const cafeSecondary = [
       `Portions are generous for sharing across a table, and the final bill felt very fair for the quality.`,
       `Hygiene around the dining floor and glassware was spotless throughout the night.`,
       `You can tell the kitchen uses fresh ingredients rather than cutting corners during rush hours.`,
-      `The background music and energy kept things upbeat without drowning out conversation.`,
+      `The lighting and open-air feel made it easy to relax for a couple of hours.`,
+      `Service stayed warm and attentive even as more tables filled up.`,
     ];
-    const cafeService = primaryServiceRaw ? ` Definitely order the ${primaryServiceRaw} if it's on your list.` : "";
     const cafeClosings = [
       `Already planning our next group outing here.${commentAddon}`,
       `Solid food, sharp service, and zero complaints from anyone at our table.${commentAddon}`,
       `Worth booking ahead on weekends so you grab a prime seat.${commentAddon}`,
       `Easily earned a regular spot on our weekend shortlist.${commentAddon}`,
-      `Two thumbs up from our entire table for a smooth evening.${commentAddon}`,
-      `Friends visiting Nagpur will definitely be brought here next time.${commentAddon}`,
+      `Great evening overall—happy to recommend it to friends nearby.${commentAddon}`,
+      `Looking forward to coming back with visiting friends next time.${commentAddon}`,
     ];
 
     if (tone === "short") {
-      return `${chosenOpening} ${kwSentence ? kwSentence + " " : ""}${pickRandom(cafeBodies)} ${pickRandom(cafeClosings)}`;
+      const shortOpen = chosenOpening.split(/[,!]/)[0].trim().replace(/[.!?]+$/, "") + ".";
+      const shortBody = kwSentence || `${capitalizeFirst(humanizedPrimary.experience)}.`;
+      return `${shortOpen} ${shortBody}${commentAddon}`;
+    }
+    if (tone === "natural") {
+      return `${chosenOpening} ${kwSentence || pickRandom(cafeBodies)} ${pickRandom(cafeClosings)}`;
     }
     return `${chosenOpening} ${pickRandom(cafeBodies)} ${kwSentence ? kwSentence + " " : ""}${pickRandom(cafeSecondary)}${cafeService} ${pickRandom(cafeClosings)}`;
   }
 
   // 8. GENERAL / RETAIL SERVICES
+  const capitalizeFirstGen = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   const genOpenings = [
     `Had a really positive and seamless experience with ${businessName}${locStr}.`,
     `Great customer service and trustworthy, honest work at ${businessName}.`,
@@ -875,7 +890,7 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
     `Prompt, professional, and reliable — that sums up our experience with ${businessName}.`,
   ];
   const genBodies = [
-    humanizedPrimary.experience + ".",
+    capitalizeFirstGen(humanizedPrimary.experience) + ".",
     `The staff was courteous, took time to explain everything clearly, and delivered right on schedule.`,
     `Quality of service was outstanding and the pricing was completely transparent with no surprises.`,
     `They were very patient with our queries and handled everything with thorough professionalism.`,
@@ -893,6 +908,9 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
   ];
 
   if (tone === "short") {
+    return `${pickRandom(genOpenings)} ${pickRandom(genBodies)}${commentAddon}`;
+  }
+  if (tone === "natural") {
     return `${pickRandom(genOpenings)} ${pickRandom(genBodies)} ${pickRandom(genClosings)}`;
   }
   return `${pickRandom(genOpenings)} ${pickRandom(genBodies)} ${pickRandom(genSecondary)}${genService} ${pickRandom(genClosings)}`;
@@ -1144,9 +1162,9 @@ async function generateWithGemini(
   const isMixed = rating === 3;
 
   const toneLength = {
-    short: "2-3 punchy, natural sentences (around 35-50 words). Sounds like a quick, positive mobile review.",
-    natural: "4-5 conversational, detailed sentences (around 75-105 words). Sounds like a genuine, thoughtful local customer giving a full account of their visit with real specifics.",
-    detailed: "5-7 comprehensive sentences with rich detail and depth (around 120-160 words). Sounds like an active Google Local Guide explaining the entire experience, services, staff, and practical tips.",
+    short: "STRICT SHORT LENGTH: Write ONLY 1-2 brief, natural sentences totaling 18-30 words. Stop after 2 short sentences—do NOT write 3+ sentences or exceed 32 words.",
+    natural: "STRICT MEDIUM LENGTH: Write ONLY 3 clear, natural sentences totaling 45-65 words. Balanced detail—longer than a 2-line blurb, shorter than a long paragraph. Do NOT exceed 72 words.",
+    detailed: "DETAILED LENGTH: Write 5-6 descriptive sentences totaling 95-125 words. Give a thorough Google Local Guide account covering visit context, vibe, staff, value, and a helpful tip.",
   }[params.tone || "natural"];
 
   const personas = getPersonasForCategory(params.category);
@@ -1227,11 +1245,14 @@ ${sentimentInstructions}
 ${antiRepeatBlock}
 
 CRITICAL RULES TO MAKE THIS 100% HUMAN AND ZERO PERCENT AI OR REPETITIVE:
-1. WRITE LIKE A REAL HUMAN TYPING A DETAILED REVIEW ON A PHONE:
+1. WRITE LIKE A REAL HUMAN TYPING ON A PHONE & OBEY TARGET LENGTH:
    - Use simple, straightforward everyday words. Keep it natural, relaxed, and conversational.
    - Contractions ("wasn't", "didn't", "we've", "it's") make it sound authentic and human.
-   - WRITE A SUBSTANTIAL, COMPREHENSIVE REVIEW matching Target Length (${toneLength}).
-   - Walk through the real experience: context of your visit, what stood out, food/service/ambiance details, and a grounded conclusion.
+   - STRICTLY FOLLOW THE TARGET WORD COUNT ABOVE (${toneLength}):
+     * If Short: keep it super crisp (18–30 words, 1–2 sentences max).
+     * If Medium: keep it tight and balanced (45–65 words, 3 sentences max).
+     * If Detailed: give rich context (95–125 words, 5–6 sentences).
+   - Never get cut off mid-sentence; finish every thought cleanly within the target word budget.
 2. STRICT BANNED REVIEW OPENINGS (CRITICAL - NEVER START WITH ANY OF THESE):
    - ABSOLUTELY FORBIDDEN: Never start with "Stopped by...", "Dropped by...", "Dropped in...", "Stopped in...", "Popped into...", "Popped in...", "Swung by...", "Visited...", "First time at...", "First time visiting...", "Had a really pleasant...", "Honestly one of the...", "Always my go-to...", "Very calm and clean...", "Very fair pricing...", "Felt like total value...", "Found this spot while...", "Decided to check them...", "Appreciated the humble...", "Spotless, neat setup...", or "I recently visited...".
    - Invent a completely fresh, original first 5 words tailored to the Mandatory Opening Strategy above.

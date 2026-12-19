@@ -407,7 +407,7 @@ export default function OnboardingPage() {
             <div className="space-y-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Google Business Review Link</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Where customers will post their 5-star reviews.</p>
+                <p className="text-xs text-slate-500 mt-0.5">Where customers will post their Google reviews.</p>
               </div>
 
               <div className="space-y-3">
@@ -580,7 +580,7 @@ export default function OnboardingPage() {
                     <div className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </div>
-                    <span className="font-semibold text-slate-900">10x More 5-star reviews (AI writes them in 5 secs)</span>
+                    <span className="font-semibold text-slate-900">10x More authentic Google reviews (editable AI drafts in 5 secs)</span>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <div className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
