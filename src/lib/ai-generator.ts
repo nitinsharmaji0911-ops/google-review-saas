@@ -764,6 +764,9 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
     ];
 
     if (tone === "short") {
+      return `${pickRandom(salonOpenings)} ${pickRandom(salonClosings)}`;
+    }
+    if (tone === "natural") {
       return `${pickRandom(salonOpenings)} ${pickRandom(salonBodies)} ${pickRandom(salonClosings)}`;
     }
     return `${pickRandom(salonOpenings)} ${pickRandom(salonBodies)} ${pickRandom(salonSecondary)}${salonService} ${pickRandom(salonClosings)}`;
@@ -796,6 +799,9 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
     ];
 
     if (tone === "short") {
+      return `${pickRandom(hotelOpenings)} ${pickRandom(hotelClosings)}`;
+    }
+    if (tone === "natural") {
       return `${pickRandom(hotelOpenings)} ${pickRandom(hotelBodies)} ${pickRandom(hotelClosings)}`;
     }
     return `${pickRandom(hotelOpenings)} ${pickRandom(hotelBodies)} ${pickRandom(hotelSecondary)}${hotelService} ${pickRandom(hotelClosings)}`;
@@ -870,14 +876,14 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
     ];
 
     if (tone === "short") {
-      const shortOpen = chosenOpening.split(/[,!]/)[0].trim().replace(/[.!?]+$/, "") + ".";
-      const shortBody = kwSentence || `${capitalizeFirst(humanizedPrimary.experience)}.`;
-      return `${shortOpen} ${shortBody}${commentAddon}`;
+      return kwSentence
+        ? kwSentence + (commentAddon || "")
+        : `${chosenOpening.split(/[,!]/)[0].trim().replace(/[.!?]+$/, "")}. ${pickRandom(cafeClosings)}`;
     }
     if (tone === "natural") {
-      return `${chosenOpening} ${kwSentence || pickRandom(cafeBodies)} ${pickRandom(cafeClosings)}`;
+      return `${chosenOpening} ${kwSentence || pickRandom(cafeBodies)}`;
     }
-    return `${chosenOpening} ${pickRandom(cafeBodies)} ${kwSentence ? kwSentence + " " : ""}${pickRandom(cafeSecondary)}${cafeService} ${pickRandom(cafeClosings)}`;
+    return `${chosenOpening} ${pickRandom(cafeBodies)} ${kwSentence ? kwSentence + " " : ""}${pickRandom(cafeClosings)}`;
   }
 
   // 8. GENERAL / RETAIL SERVICES
@@ -908,12 +914,12 @@ export function generateSmartTemplateReview(params: GenerateReviewParams): strin
   ];
 
   if (tone === "short") {
-    return `${pickRandom(genOpenings)} ${pickRandom(genBodies)}${commentAddon}`;
+    return `${pickRandom(genOpenings)}${commentAddon}`;
   }
   if (tone === "natural") {
-    return `${pickRandom(genOpenings)} ${pickRandom(genBodies)} ${pickRandom(genClosings)}`;
+    return `${pickRandom(genOpenings)} ${pickRandom(genBodies)}`;
   }
-  return `${pickRandom(genOpenings)} ${pickRandom(genBodies)} ${pickRandom(genSecondary)}${genService} ${pickRandom(genClosings)}`;
+  return `${pickRandom(genOpenings)} ${pickRandom(genBodies)} ${pickRandom(genClosings)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1162,9 +1168,9 @@ async function generateWithGemini(
   const isMixed = rating === 3;
 
   const toneLength = {
-    short: "STRICT SHORT LENGTH: Write ONLY 1-2 brief, natural sentences totaling 18-30 words. Stop after 2 short sentences—do NOT write 3+ sentences or exceed 32 words.",
-    natural: "STRICT MEDIUM LENGTH: Write ONLY 3 clear, natural sentences totaling 45-65 words. Balanced detail—longer than a 2-line blurb, shorter than a long paragraph. Do NOT exceed 72 words.",
-    detailed: "DETAILED LENGTH: Write 5-6 descriptive sentences totaling 95-125 words. Give a thorough Google Local Guide account covering visit context, vibe, staff, value, and a helpful tip.",
+    short: "STRICT ULTRA-SHORT LENGTH: Write ONLY 1 brief, punchy sentence totaling 10-18 words MAX. Do NOT write 2 long sentences or exceed 20 words.",
+    natural: "STRICT CONCISE MEDIUM LENGTH: Write ONLY 2 short, natural sentences totaling 22-35 words MAX. Keep it crisp and punchy—do NOT write 3+ sentences or exceed 38 words.",
+    detailed: "DETAILED LENGTH: Write 3-4 clear sentences totaling 48-68 words MAX. Solid detail without rambling—do NOT exceed 75 words.",
   }[params.tone || "natural"];
 
   const personas = getPersonasForCategory(params.category);
@@ -1245,14 +1251,14 @@ ${sentimentInstructions}
 ${antiRepeatBlock}
 
 CRITICAL RULES TO MAKE THIS 100% HUMAN AND ZERO PERCENT AI OR REPETITIVE:
-1. WRITE LIKE A REAL HUMAN TYPING ON A PHONE & OBEY TARGET LENGTH:
-   - Use simple, straightforward everyday words. Keep it natural, relaxed, and conversational.
-   - Contractions ("wasn't", "didn't", "we've", "it's") make it sound authentic and human.
-   - STRICTLY FOLLOW THE TARGET WORD COUNT ABOVE (${toneLength}):
-     * If Short: keep it super crisp (18–30 words, 1–2 sentences max).
-     * If Medium: keep it tight and balanced (45–65 words, 3 sentences max).
-     * If Detailed: give rich context (95–125 words, 5–6 sentences).
-   - Never get cut off mid-sentence; finish every thought cleanly within the target word budget.
+1. WRITE LIKE A REAL HUMAN TYPING ON A PHONE & STRICTLY OBEY WORD LIMIT:
+   - Real customers write concise mobile reviews—never write long essays.
+   - Use simple, straightforward everyday words and contractions ("wasn't", "didn't", "it's").
+   - STRICTLY OBEY TARGET LENGTH (${toneLength}):
+     * If Short: ONLY 1 quick sentence (10–18 words MAX).
+     * If Medium: ONLY 2 crisp sentences (22–35 words MAX).
+     * If Detailed: 3–4 natural sentences (48–68 words MAX).
+   - Keep sentences tight and finish cleanly within the strict word budget.
 2. STRICT BANNED REVIEW OPENINGS (CRITICAL - NEVER START WITH ANY OF THESE):
    - ABSOLUTELY FORBIDDEN: Never start with "Stopped by...", "Dropped by...", "Dropped in...", "Stopped in...", "Popped into...", "Popped in...", "Swung by...", "Visited...", "First time at...", "First time visiting...", "Had a really pleasant...", "Honestly one of the...", "Always my go-to...", "Very calm and clean...", "Very fair pricing...", "Felt like total value...", "Found this spot while...", "Decided to check them...", "Appreciated the humble...", "Spotless, neat setup...", or "I recently visited...".
    - Invent a completely fresh, original first 5 words tailored to the Mandatory Opening Strategy above.
